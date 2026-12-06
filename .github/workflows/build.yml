@@ -1,0 +1,35 @@
+name: Build DELook
+
+on:
+  workflow_dispatch:
+  push:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        abi: [arm64-v8a, armeabi-v7a]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Ambil header AML
+        run: git clone --depth 1 https://github.com/RusJJ/AndroidModLoader aml
+
+      - name: Kompilasi
+        run: |
+          NDK="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"
+          BIN="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          if [ "${{ matrix.abi }}" = "arm64-v8a" ]; then
+            CXX="$BIN/aarch64-linux-android21-clang++"
+          else
+            CXX="$BIN/armv7a-linux-androideabi21-clang++"
+          fi
+          mkdir -p out
+          "$CXX" -std=c++17 -shared -fPIC -O2 -I aml DELook_AML.cpp \
+            -o out/libDELook.so -lEGL -lGLESv2 -llog
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: libDELook-${{ matrix.abi }}
+          path: out/libDELook.so
